@@ -1,0 +1,310 @@
+{
+  "info": {
+    "_postman_id": "a7f2b7f0-5234-4b27-9d49-7b9d28a9f201",
+    "name": "Home Repair Service Hub (Lab 02)",
+    "description": "Postman collection for testing CustomerProfile and RepairRequest endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Customer Profiles",
+      "item": [
+        {
+          "name": "Create Customer Profile (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"email\": \"aarav.sharma@example.com\",\n  \"description\": \"Indiranagar and Domlur apartment areas\",\n  \"tags\": [\"Indiranagar\", \"Domlur\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "List All Customer Profiles (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Get Customer Profile by ID (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "1"]
+            }
+          }
+        },
+        {
+          "name": "Replace Customer Profile - PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"email\": \"aarav.sharma@example.com\",\n  \"description\": \"HSR Layout Sector 2 and Bellandur\",\n  \"tags\": [\"HSR-Layout\", \"Bellandur\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "1"]
+            }
+          }
+        },
+        {
+          "name": "Patch Customer Profile - PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated: HSR Layout Sector 1 & 2\",\n  \"name\": null,\n  \"email\": null,\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "1"]
+            }
+          }
+        },
+        {
+          "name": "Search Customer Profiles by Tag (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search?tag=hsr-layout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "search"],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "hsr-layout"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repair Requests (Listings)",
+      "item": [
+        {
+          "name": "Create Repair Request (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kitchen Sink Leak\",\n  \"description\": \"Water is dripping continuously from the pipe under the kitchen sink\",\n  \"tags\": [\"Plumbing\", \"Urgent\"],\n  \"ownerId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"]
+            }
+          }
+        },
+        {
+          "name": "List All Repair Requests (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"]
+            }
+          }
+        },
+        {
+          "name": "Get Repair Request by ID (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "1"]
+            }
+          }
+        },
+        {
+          "name": "Replace Repair Request - PUT (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bathroom Drain Pipe Replacement\",\n  \"description\": \"Replace corroded drain elbow behind washbasin\",\n  \"tags\": [\"Plumbing\", \"Bathroom\"],\n  \"ownerId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "1"]
+            }
+          }
+        },
+        {
+          "name": "Patch Repair Request - PATCH (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Urgent Bathroom Drain Pipe Replacement\",\n  \"description\": null,\n  \"tags\": null,\n  \"ownerId\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "1"]
+            }
+          }
+        },
+        {
+          "name": "Search Repair Requests by Tag (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=plumbing",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "plumbing"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Repair Requests by Owner (200)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "by-owner", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Case Checks",
+      "item": [
+        {
+          "name": "Duplicate Email Conflict (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"AARAV.SHARMA@EXAMPLE.COM\",\n  \"description\": \"Indiranagar\",\n  \"tags\": [\"Indiranagar\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Profile Input (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"description\": \"\",\n  \"tags\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Unknown Profile ID (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "999999"]
+            }
+          }
+        },
+        {
+          "name": "Unknown Owner on Listings Lookup (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "by-owner", "999999"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
