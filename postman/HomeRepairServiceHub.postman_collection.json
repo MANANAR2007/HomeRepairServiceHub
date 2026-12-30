@@ -1,14 +1,22 @@
 {
   "info": {
     "_postman_id": "a7f2b7f0-5234-4b27-9d49-7b9d28a9f201",
-    "name": "Home Repair Service Hub (Lab 02)",
-    "description": "Postman collection for testing CustomerProfile and RepairRequest endpoints.",
+    "name": "Home Repair Service Hub (Lab 03)",
+    "description": "Postman collection for Lab 03 covering all 13 routes, pagination, DTO/parameter validation, PATCH semantics, and ErrorResponse checks.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "profileId",
+      "value": "1"
+    },
+    {
+      "key": "listingId",
+      "value": "1"
     }
   ],
   "item": [
@@ -17,6 +25,19 @@
       "item": [
         {
           "name": "Create Customer Profile (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has generated id', () => pm.expect(body.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('profileId', String(body.id));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -37,9 +58,30 @@
           }
         },
         {
-          "name": "List All Customer Profiles (200)",
+          "name": "Create Customer Profile with Empty Tags (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Tags array is empty', () => pm.expect(pm.response.json().tags).to.eql([]));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "GET",
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Nair\",\n  \"email\": \"priya.nair@example.com\",\n  \"description\": \"Whitefield apartment complexes\",\n  \"tags\": []\n}"
+            },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
@@ -48,13 +90,67 @@
           }
         },
         {
+          "name": "List Customer Profiles - Paginated (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Has page fields', () => pm.expect(b).to.include.all.keys('content', 'page', 'size', 'totalElements', 'totalPages', 'first', 'last'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "2" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Customer Profiles - Out of Range Page (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Content is empty', () => pm.expect(b.content).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=99&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "99" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
           "name": "Get Customer Profile by ID (200)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/1",
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "1"]
+              "path": ["api", "profiles", "{{profileId}}"]
             }
           }
         },
@@ -73,14 +169,14 @@
               "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"email\": \"aarav.sharma@example.com\",\n  \"description\": \"HSR Layout Sector 2 and Bellandur\",\n  \"tags\": [\"HSR-Layout\", \"Bellandur\"]\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/1",
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "1"]
+              "path": ["api", "profiles", "{{profileId}}"]
             }
           }
         },
         {
-          "name": "Patch Customer Profile - PATCH (200)",
+          "name": "Patch Customer Profile - Omit Unchanged Fields (200)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -91,28 +187,80 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Updated: HSR Layout Sector 1 & 2\",\n  \"name\": null,\n  \"email\": null,\n  \"tags\": null\n}"
+              "raw": "{\n  \"description\": \"Updated: HSR Layout Sector 1 & 2\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/1",
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "1"]
+              "path": ["api", "profiles", "{{profileId}}"]
             }
           }
         },
         {
-          "name": "Search Customer Profiles by Tag (200)",
+          "name": "Patch Customer Profile - Empty Object No-Op (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Customer Profile - Clear Tags (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tags cleared', () => pm.expect(pm.response.json().tags).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Search Customer Profiles by Tag - Paginated (200)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=hsr-layout",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=hsr-layout&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "hsr-layout"
-                }
+                { "key": "tag", "value": "hsr-layout" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
@@ -124,6 +272,19 @@
       "item": [
         {
           "name": "Create Repair Request (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has generated id', () => pm.expect(body.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('listingId', String(body.id));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -134,7 +295,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Kitchen Sink Leak\",\n  \"description\": \"Water is dripping continuously from the pipe under the kitchen sink\",\n  \"tags\": [\"Plumbing\", \"Urgent\"],\n  \"ownerId\": 1\n}"
+              "raw": "{\n  \"title\": \"Kitchen Sink Leak\",\n  \"description\": \"Water is dripping continuously from the pipe under the kitchen sink\",\n  \"tags\": [\"Plumbing\", \"Urgent\"],\n  \"ownerId\": {{profileId}}\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/listings",
@@ -144,13 +305,17 @@
           }
         },
         {
-          "name": "List All Repair Requests (200)",
+          "name": "List Repair Requests - Paginated (200)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -159,9 +324,9 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/1",
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "1"]
+              "path": ["api", "listings", "{{listingId}}"]
             }
           }
         },
@@ -177,17 +342,17 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Bathroom Drain Pipe Replacement\",\n  \"description\": \"Replace corroded drain elbow behind washbasin\",\n  \"tags\": [\"Plumbing\", \"Bathroom\"],\n  \"ownerId\": 1\n}"
+              "raw": "{\n  \"title\": \"Bathroom Drain Pipe Replacement\",\n  \"description\": \"Replace corroded drain elbow behind washbasin\",\n  \"tags\": [\"Plumbing\", \"Bathroom\"],\n  \"ownerId\": {{profileId}}\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/listings/1",
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "1"]
+              "path": ["api", "listings", "{{listingId}}"]
             }
           }
         },
         {
-          "name": "Patch Repair Request - PATCH (200)",
+          "name": "Patch Repair Request - Omit Unchanged Fields (200)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -198,50 +363,87 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Urgent Bathroom Drain Pipe Replacement\",\n  \"description\": null,\n  \"tags\": null,\n  \"ownerId\": null\n}"
+              "raw": "{\n  \"title\": \"Urgent Bathroom Drain Pipe Replacement\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/listings/1",
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "1"]
+              "path": ["api", "listings", "{{listingId}}"]
             }
           }
         },
         {
-          "name": "Search Repair Requests by Tag (200)",
+          "name": "Patch Repair Request - Clear Tags (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{listingId}}"]
+            }
+          }
+        },
+        {
+          "name": "Search Repair Requests by Tag - Paginated (200)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=plumbing",
+              "raw": "{{baseUrl}}/api/listings/search?tag=plumbing&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
               "query": [
-                {
-                  "key": "tag",
-                  "value": "plumbing"
-                }
+                { "key": "tag", "value": "plumbing" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "List Repair Requests by Owner (200)",
+          "name": "List Repair Requests by Owner - Paginated (200)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/1",
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "1"]
+              "path": ["api", "listings", "by-owner", "{{profileId}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "Error Case Checks",
+      "name": "Validation & Error Checks",
       "item": [
         {
-          "name": "Duplicate Email Conflict (409)",
+          "name": "Duplicate Email Conflict - Case Insensitive (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "const b = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => pm.expect(b).to.include.all.keys('status', 'message', 'path', 'errors'));",
+                  "pm.test('Errors is empty object', () => pm.expect(b.errors).to.eql({}));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -252,7 +454,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"AARAV.SHARMA@EXAMPLE.COM\",\n  \"description\": \"Indiranagar\",\n  \"tags\": [\"Indiranagar\"]\n}"
+              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"AARAV.SHARMA@EXAMPLE.COM\",\n  \"description\": \"Indiranagar area\",\n  \"tags\": [\"Indiranagar\"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
@@ -262,7 +464,19 @@
           }
         },
         {
-          "name": "Invalid Profile Input (400)",
+          "name": "Invalid Profile POST (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const b = pm.response.json();",
+                  "pm.test('Has field errors', () => pm.expect(b.errors).to.include.all.keys('name', 'email', 'description', 'tags'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -273,23 +487,120 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"description\": \"\",\n  \"tags\": []\n}"
+              "raw": "{\n  \"name\": \" a \",\n  \"email\": \"not-an-email\",\n  \"description\": \"123\",\n  \"tags\": [\"   \"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Listing PUT (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"description\": \"abc\",\n  \"tags\": [\"t1\",\"t2\",\"t3\",\"t4\",\"t5\",\"t6\",\"t7\",\"t8\",\"t9\",\"t10\",\"t11\"],\n  \"ownerId\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{listingId}}"]
+            }
+          }
+        },
+        {
+          "name": "Explicit Null in Profile PATCH (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const b = pm.response.json();",
+                  "pm.test('Has explicit null errors', () => pm.expect(b.errors).to.include.all.keys('name', 'email', 'description', 'tags'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": null,\n  \"email\": null,\n  \"description\": null,\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Explicit Null in Listing PATCH (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": null,\n  \"description\": null,\n  \"tags\": null,\n  \"ownerId\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "{{listingId}}"]
             }
           }
         },
         {
           "name": "Unknown Profile ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Errors is empty object', () => pm.expect(pm.response.json().errors).to.eql({}));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "url": {
               "raw": "{{baseUrl}}/api/profiles/999999",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "999999"]
+            }
+          }
+        },
+        {
+          "name": "Unknown Listing ID (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "999999"]
             }
           }
         },
@@ -301,6 +612,158 @@
               "raw": "{{baseUrl}}/api/listings/by-owner/999999",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "by-owner", "999999"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Path ID - Zero (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "0"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Path ID - Non-Numeric (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "abc"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Pagination - Negative Page (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=-1&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "-1" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid Pagination - Size Over 100 (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings?page=0&size=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "101" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Missing Search Tag (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "search"]
+            }
+          }
+        },
+        {
+          "name": "Oversized Search Tag (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=abcdefghijklmnopqrstuvwxyz0123456789abcde",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [
+                { "key": "tag", "value": "abcdefghijklmnopqrstuvwxyz0123456789abcde" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON Body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{not-valid-json"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Method Not Allowed (405)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 405', () => pm.response.to.have.status(405));",
+                  "pm.test('Errors is empty object', () => pm.expect(pm.response.json().errors).to.eql({}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "1"]
+            }
+          }
+        },
+        {
+          "name": "Unsupported Media Type (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 415', () => pm.response.to.have.status(415));",
+                  "pm.test('Errors is empty object', () => pm.expect(pm.response.json().errors).to.eql({}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "plain text payload"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
             }
           }
         }

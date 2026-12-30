@@ -23,10 +23,10 @@ public class RepairRequest {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false)
+	@Column(nullable = false, length = 100)
 	private String title;
 
-	@Column(nullable = false, length = 2000)
+	@Column(nullable = false, length = 1000)
 	private String description;
 
 	@ElementCollection
@@ -34,7 +34,7 @@ public class RepairRequest {
 			name = "repair_request_tags",
 			joinColumns = @JoinColumn(name = "repair_request_id")
 	)
-	@Column(name = "tag", nullable = false)
+	@Column(name = "tag", nullable = false, length = 40)
 	private Set<String> tags = new LinkedHashSet<>();
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)

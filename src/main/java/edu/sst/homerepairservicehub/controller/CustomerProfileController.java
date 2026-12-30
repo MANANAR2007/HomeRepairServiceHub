@@ -1,11 +1,17 @@
 package edu.sst.homerepairservicehub.controller;
 
 import edu.sst.homerepairservicehub.dto.CustomerProfileCreateRequest;
+import edu.sst.homerepairservicehub.dto.CustomerProfilePageResponse;
 import edu.sst.homerepairservicehub.dto.CustomerProfilePatchRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileReplaceRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileResponse;
 import edu.sst.homerepairservicehub.service.CustomerProfileService;
+import edu.sst.homerepairservicehub.validation.TrimmedSize;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/profiles")
@@ -37,18 +41,23 @@ public class CustomerProfileController {
 	}
 
 	@GetMapping
-	public ResponseEntity<List<CustomerProfileResponse>> findAll() {
-		return ResponseEntity.ok(customerProfileService.findAll());
+	public ResponseEntity<CustomerProfilePageResponse> findAll(
+			@RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or greater") int page,
+			@RequestParam(defaultValue = "10") @Min(value = 1, message = "Size must be at least 1") @Max(value = 100, message = "Size must be at most 100") int size
+	) {
+		return ResponseEntity.ok(customerProfileService.findAll(page, size));
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<CustomerProfileResponse> findById(@PathVariable Long id) {
+	public ResponseEntity<CustomerProfileResponse> findById(
+			@PathVariable @Positive(message = "ID must be a positive integer") Long id
+	) {
 		return ResponseEntity.ok(customerProfileService.findById(id));
 	}
 
 	@PutMapping("/{id}")
 	public ResponseEntity<CustomerProfileResponse> replace(
-			@PathVariable Long id,
+			@PathVariable @Positive(message = "ID must be a positive integer") Long id,
 			@Valid @RequestBody CustomerProfileReplaceRequest request
 	) {
 		return ResponseEntity.ok(customerProfileService.replace(id, request));
@@ -56,14 +65,18 @@ public class CustomerProfileController {
 
 	@PatchMapping("/{id}")
 	public ResponseEntity<CustomerProfileResponse> patch(
-			@PathVariable Long id,
+			@PathVariable @Positive(message = "ID must be a positive integer") Long id,
 			@Valid @RequestBody CustomerProfilePatchRequest request
 	) {
 		return ResponseEntity.ok(customerProfileService.patch(id, request));
 	}
 
 	@GetMapping("/search")
-	public ResponseEntity<List<CustomerProfileResponse>> searchByTag(@RequestParam String tag) {
-		return ResponseEntity.ok(customerProfileService.searchByTag(tag));
+	public ResponseEntity<CustomerProfilePageResponse> searchByTag(
+			@RequestParam @NotBlank(message = "Tag is required") @TrimmedSize(min = 1, max = 40, message = "Tag must be between 1 and 40 characters after trimming") String tag,
+			@RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or greater") int page,
+			@RequestParam(defaultValue = "10") @Min(value = 1, message = "Size must be at least 1") @Max(value = 100, message = "Size must be at most 100") int size
+	) {
+		return ResponseEntity.ok(customerProfileService.searchByTag(tag, page, size));
 	}
 }

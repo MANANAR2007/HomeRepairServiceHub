@@ -21,10 +21,10 @@ public class CustomerProfile {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false)
+	@Column(nullable = false, length = 100)
 	private String name;
 
-	@Column(nullable = false, unique = true)
+	@Column(nullable = false, unique = true, length = 254)
 	private String email;
 
 	@Column(nullable = false, length = 1000)
@@ -35,7 +35,7 @@ public class CustomerProfile {
 			name = "customer_profile_tags",
 			joinColumns = @JoinColumn(name = "customer_profile_id")
 	)
-	@Column(name = "tag", nullable = false)
+	@Column(name = "tag", nullable = false, length = 40)
 	private Set<String> tags = new LinkedHashSet<>();
 
 	public CustomerProfile() {

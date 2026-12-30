@@ -4,7 +4,6 @@ import edu.sst.homerepairservicehub.dto.CustomerProfileCreateRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfilePatchRequest;
 import edu.sst.homerepairservicehub.dto.CustomerProfileReplaceRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestCreateRequest;
-import edu.sst.homerepairservicehub.dto.RepairRequestPatchRequest;
 import edu.sst.homerepairservicehub.dto.RepairRequestReplaceRequest;
 import edu.sst.homerepairservicehub.repository.CustomerProfileRepository;
 import edu.sst.homerepairservicehub.repository.RepairRequestRepository;
@@ -19,7 +18,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -75,7 +73,7 @@ class HomeRepairServiceHubIntegrationTest {
 
 		long profileId = readId(createResult);
 
-		// Duplicate email ignoring case returns 409 Conflict
+		// Duplicate email ignoring case returns 409 Conflict with ErrorResponse
 		CustomerProfileCreateRequest duplicateEmail = new CustomerProfileCreateRequest(
 				"Another Name",
 				"aarav.sharma@EXAMPLE.COM",
@@ -85,13 +83,22 @@ class HomeRepairServiceHubIntegrationTest {
 		mockMvc.perform(post("/api/profiles")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(duplicateEmail)))
-				.andExpect(status().isConflict());
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.path").value("/api/profiles"))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
-		// List all (200 OK)
+		// List all (200 OK, paginated)
 		mockMvc.perform(get("/api/profiles"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)))
-				.andExpect(jsonPath("$[0].id").value(profileId));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.content[0].id").value(profileId))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(10))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalPages").value(1))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 
 		// Retrieve by ID (200 OK) and missing ID (404 Not Found)
 		mockMvc.perform(get("/api/profiles/{id}", profileId))
@@ -99,7 +106,10 @@ class HomeRepairServiceHubIntegrationTest {
 				.andExpect(jsonPath("$.name").value("Aarav Sharma"));
 
 		mockMvc.perform(get("/api/profiles/{id}", 999999L))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.path").value("/api/profiles/999999"))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
 		// PUT replace preserves ID and replaces full editable state
 		CustomerProfileReplaceRequest replaceRequest = new CustomerProfileReplaceRequest(
@@ -118,16 +128,10 @@ class HomeRepairServiceHubIntegrationTest {
 				.andExpect(jsonPath("$.description").value("Updated service area: HSR Layout"))
 				.andExpect(jsonPath("$.tags", containsInAnyOrder("HSR-Layout", "Bellandur")));
 
-		// PATCH updates only non-null fields and treats explicit null as omitted
-		CustomerProfilePatchRequest patchRequest = new CustomerProfilePatchRequest(
-				"Aarav Sharma Updated",
-				null,
-				null,
-				null
-		);
+		// PATCH updates only supplied field; omitted fields remain unchanged
 		mockMvc.perform(patch("/api/profiles/{id}", profileId)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content(objectMapper.writeValueAsString(patchRequest)))
+						.content("{\"name\": \"Aarav Sharma Updated\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(profileId))
 				.andExpect(jsonPath("$.name").value("Aarav Sharma Updated"))
@@ -135,21 +139,31 @@ class HomeRepairServiceHubIntegrationTest {
 				.andExpect(jsonPath("$.description").value("Updated service area: HSR Layout"))
 				.andExpect(jsonPath("$.tags", containsInAnyOrder("HSR-Layout", "Bellandur")));
 
-		// Mixed-case exact tag search returns match; partial tag and unknown tag return empty array
+		// Mixed-case exact tag search returns match; partial tag and unknown tag return empty page
 		mockMvc.perform(get("/api/profiles/search").param("tag", "hsr-layout"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)))
-				.andExpect(jsonPath("$[0].id").value(profileId));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.content[0].id").value(profileId))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalPages").value(1));
 
 		mockMvc.perform(get("/api/profiles/search").param("tag", "HSR"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(0)));
+				.andExpect(jsonPath("$.content", hasSize(0)))
+				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.totalPages").value(0))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 
 		mockMvc.perform(get("/api/profiles/search").param("tag", "nonexistent-area"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(0)));
+				.andExpect(jsonPath("$.content", hasSize(0)))
+				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.totalPages").value(0))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 
-		// Invalid input produces 400 Bad Request
+		// Invalid input produces 400 Bad Request with field details
 		CustomerProfileCreateRequest invalidProfile = new CustomerProfileCreateRequest(
 				"",
 				"not-an-email",
@@ -159,13 +173,24 @@ class HomeRepairServiceHubIntegrationTest {
 		mockMvc.perform(post("/api/profiles")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(invalidProfile)))
-				.andExpect(status().isBadRequest());
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.errors.name").exists())
+				.andExpect(jsonPath("$.errors.email").exists())
+				.andExpect(jsonPath("$.errors.description").exists());
 
-		// Explicit null tags in PATCH does not erase existing tags; blank non-null name returns 400
+		// Lab 03: Explicit null tags and blank name in PATCH are both rejected and leave data unchanged
 		mockMvc.perform(patch("/api/profiles/{id}", profileId)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"name\": \"   \", \"tags\": null}"))
-				.andExpect(status().isBadRequest());
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.name").exists())
+				.andExpect(jsonPath("$.errors.tags").exists());
+
+		mockMvc.perform(get("/api/profiles/{id}", profileId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("Aarav Sharma Updated"))
+				.andExpect(jsonPath("$.tags", containsInAnyOrder("HSR-Layout", "Bellandur")));
 	}
 
 	@Test
@@ -183,7 +208,9 @@ class HomeRepairServiceHubIntegrationTest {
 		mockMvc.perform(post("/api/listings")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(unknownOwnerListing)))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
 		// Create listing for ownerOne (201 Created)
 		RepairRequestCreateRequest createListing = new RepairRequestCreateRequest(
@@ -207,27 +234,37 @@ class HomeRepairServiceHubIntegrationTest {
 		// List all and retrieve by ID
 		mockMvc.perform(get("/api/listings"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.totalElements").value(1));
 
 		mockMvc.perform(get("/api/listings/{id}", listingId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.title").value("Kitchen Sink Leak"));
 
 		mockMvc.perform(get("/api/listings/{id}", 999999L))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
-		// List by existing owner (1 request for ownerOne, 0 for ownerTwo) and unknown owner (404)
+		// List by existing owner (1 for ownerOne, 0 for ownerTwo) and unknown owner (404)
 		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", ownerOneId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)))
-				.andExpect(jsonPath("$[0].id").value(listingId));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.content[0].id").value(listingId))
+				.andExpect(jsonPath("$.totalElements").value(1));
 
 		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", ownerTwoId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(0)));
+				.andExpect(jsonPath("$.content", hasSize(0)))
+				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.totalPages").value(0))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 
 		mockMvc.perform(get("/api/listings/by-owner/{ownerId}", 999999L))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
 		// PUT replace updates full state including ownerId while preserving listing ID
 		RepairRequestReplaceRequest replaceListing = new RepairRequestReplaceRequest(
@@ -245,16 +282,10 @@ class HomeRepairServiceHubIntegrationTest {
 				.andExpect(jsonPath("$.ownerId").value(ownerTwoId))
 				.andExpect(jsonPath("$.tags", containsInAnyOrder("Plumbing", "Bathroom")));
 
-		// PATCH updates only title; preserves description, tags, and ownerId
-		RepairRequestPatchRequest patchListing = new RepairRequestPatchRequest(
-				"Urgent Bathroom Pipe Replacement",
-				null,
-				null,
-				null
-		);
+		// PATCH updates only title; omitted fields remain unchanged
 		mockMvc.perform(patch("/api/listings/{id}", listingId)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content(objectMapper.writeValueAsString(patchListing)))
+						.content("{\"title\": \"Urgent Bathroom Pipe Replacement\"}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(listingId))
 				.andExpect(jsonPath("$.title").value("Urgent Bathroom Pipe Replacement"))
@@ -262,31 +293,43 @@ class HomeRepairServiceHubIntegrationTest {
 				.andExpect(jsonPath("$.ownerId").value(ownerTwoId))
 				.andExpect(jsonPath("$.tags", containsInAnyOrder("Plumbing", "Bathroom")));
 
-		// Mixed-case exact tag search, partial tag non-match, and unknown tag empty result
+		// Mixed-case exact tag search, partial tag non-match, and unknown tag empty page
 		mockMvc.perform(get("/api/listings/search").param("tag", "pLuMbInG"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)))
-				.andExpect(jsonPath("$[0].id").value(listingId));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.content[0].id").value(listingId))
+				.andExpect(jsonPath("$.totalElements").value(1));
 
 		mockMvc.perform(get("/api/listings/search").param("tag", "Plum"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(0)));
+				.andExpect(jsonPath("$.content", hasSize(0)))
+				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.totalPages").value(0))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 
 		mockMvc.perform(get("/api/listings/search").param("tag", "Roofing"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(0)));
+				.andExpect(jsonPath("$.content", hasSize(0)))
+				.andExpect(jsonPath("$.totalElements").value(0))
+				.andExpect(jsonPath("$.totalPages").value(0));
 
 		// Invalid input produces 400 Bad Request
 		RepairRequestCreateRequest invalidListing = new RepairRequestCreateRequest(
 				"",
 				"",
-				Arrays.asList(""),
+				List.of(""),
 				null
 		);
 		mockMvc.perform(post("/api/listings")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(invalidListing)))
-				.andExpect(status().isBadRequest());
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.errors.title").exists())
+				.andExpect(jsonPath("$.errors.description").exists())
+				.andExpect(jsonPath("$.errors['tags[0]']").exists())
+				.andExpect(jsonPath("$.errors.ownerId").exists());
 	}
 
 	@Test
@@ -304,7 +347,9 @@ class HomeRepairServiceHubIntegrationTest {
 		mockMvc.perform(put("/api/profiles/{id}", profileTwoId)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(objectMapper.writeValueAsString(putConflict)))
-				.andExpect(status().isConflict());
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
 		// PATCH using another user's email -> 409 Conflict
 		CustomerProfilePatchRequest patchConflict = new CustomerProfilePatchRequest(
@@ -315,8 +360,10 @@ class HomeRepairServiceHubIntegrationTest {
 		);
 		mockMvc.perform(patch("/api/profiles/{id}", profileTwoId)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content(objectMapper.writeValueAsString(patchConflict)))
-				.andExpect(status().isConflict());
+						.content("{\"email\": \"Meera@example.com\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.errors").isEmpty());
 
 		// Keeping profileOne's own email with different case on PUT succeeds
 		CustomerProfileReplaceRequest sameOwnerPut = new CustomerProfileReplaceRequest(
